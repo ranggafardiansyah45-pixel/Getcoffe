@@ -40,6 +40,7 @@ import java.util.Locale
 fun CashierCatalogScreen(
     outletId: String,
     userId: String,
+    onShowOrders: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var catalog by remember {
@@ -119,11 +120,21 @@ fun CashierCatalogScreen(
             .padding(bottom = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            text = "Katalog Menu",
-            style = MaterialTheme.typography.headlineSmall,
-            color = Espresso
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Katalog Menu",
+                style = MaterialTheme.typography.headlineSmall,
+                color = Espresso
+            )
+
+            TextButton(onClick = onShowOrders) {
+                Text("Daftar Pesanan")
+            }
+        }
 
         when {
             loading -> {

@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import com.getcoffe.app.data.auth.AuthRepository
 import com.getcoffe.app.ui.cashier.CashierCatalogScreen
+import com.getcoffe.app.ui.cashier.CashierOrdersScreen
 import com.getcoffe.app.data.profile.StaffContext
 import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
@@ -253,6 +254,7 @@ private fun LoginScreen(
 @Composable
 private fun GetcoffeHome(onLogout: () -> Unit) {
     var selectedIndex by remember { mutableIntStateOf(0) }
+    var showOrderList by remember { mutableStateOf(false) }
     var staffContext by remember { mutableStateOf<StaffContext?>(null) }
     var loading by remember { mutableStateOf(true) }
     var profileError by remember { mutableStateOf<String?>(null) }
@@ -383,11 +385,20 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
             }
 
             if (selectedIndex == 0 && staffContext != null) {
-                CashierCatalogScreen(
-                    outletId = staffContext!!.outletId,
-                    userId = staffContext!!.userId,
-                    modifier = Modifier.weight(1f)
-                )
+                if (showOrderList) {
+                    CashierOrdersScreen(
+                        outletId = staffContext!!.outletId,
+                        onBack = { showOrderList = false },
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    CashierCatalogScreen(
+                        outletId = staffContext!!.outletId,
+                        userId = staffContext!!.userId,
+                        onShowOrders = { showOrderList = true },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
             } else {
                 Spacer(modifier = Modifier.weight(1f))
             }
@@ -401,7 +412,10 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
             ) {
                 GetcoffeNavigationBar(
                     selectedIndex = selectedIndex,
-                    onSelect = { selectedIndex = it },
+                    onSelect = {
+                        selectedIndex = it
+                        showOrderList = false
+                    },
                     compact = isTablet
                 )
             }
