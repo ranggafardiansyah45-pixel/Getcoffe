@@ -10,3 +10,6 @@ captures/
 .externalNativeBuild/
 .cxx/
 supabase.properties
+
+# Firebase configuration
+app/google-services.json
