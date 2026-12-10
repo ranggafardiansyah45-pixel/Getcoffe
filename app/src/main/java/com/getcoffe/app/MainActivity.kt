@@ -385,6 +385,7 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
             if (selectedIndex == 0 && staffContext != null) {
                 CashierCatalogScreen(
                     outletId = staffContext!!.outletId,
+                    userId = staffContext!!.userId,
                     modifier = Modifier.weight(1f)
                 )
             } else {

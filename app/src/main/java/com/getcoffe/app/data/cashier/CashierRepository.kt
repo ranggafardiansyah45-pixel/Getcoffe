@@ -35,6 +35,46 @@ private data class DiningTableDto(
     val label: String? = null
 )
 
+@Serializable
+private data class NewOrderDto(
+    @SerialName("outlet_id")
+    val outletId: String,
+    @SerialName("table_id")
+    val tableId: String?,
+    @SerialName("created_by")
+    val createdBy: String,
+    val subtotal: Double,
+    @SerialName("tax_amount")
+    val taxAmount: Double = 0.0,
+    @SerialName("service_charge_amount")
+    val serviceChargeAmount: Double = 0.0,
+    @SerialName("total_amount")
+    val totalAmount: Double
+)
+
+@Serializable
+private data class CreatedOrderDto(
+    val id: String,
+    @SerialName("order_number")
+    val orderNumber: Long
+)
+
+@Serializable
+private data class NewOrderItemDto(
+    @SerialName("order_id")
+    val orderId: String,
+    @SerialName("menu_item_id")
+    val menuItemId: String,
+    @SerialName("item_name")
+    val itemName: String,
+    @SerialName("unit_price")
+    val unitPrice: Double,
+    val quantity: Int,
+    @SerialName("line_total")
+    val lineTotal: Double,
+    val status: String = "new"
+)
+
 data class CashierCategory(
     val id: String,
     val name: String
@@ -59,6 +99,11 @@ data class CashierCatalog(
     val categories: List<CashierCategory>,
     val menuItems: List<CashierMenuItem>,
     val tables: List<CashierTable>
+)
+
+data class CashierCartLine(
+    val menuItem: CashierMenuItem,
+    val quantity: Int
 )
 
 object CashierRepository {
@@ -126,5 +171,60 @@ object CashierRepository {
             menuItems = menuItems,
             tables = tables
         )
+    }
+
+    suspend fun createOrder(
+        outletId: String,
+        userId: String,
+        tableId: String?,
+        cart: List<CashierCartLine>
+    ): Long {
+        require(outletId.isNotBlank()) {
+            "Outlet tidak ditemukan."
+        }
+        require(userId.isNotBlank()) {
+            "Pengguna belum terautentikasi."
+        }
+        require(cart.isNotEmpty()) {
+            "Keranjang masih kosong."
+        }
+        require(cart.all { it.quantity > 0 }) {
+            "Jumlah item tidak valid."
+        }
+
+        val subtotal = cart.sumOf {
+            it.menuItem.price * it.quantity
+        }
+
+        val client = SupabaseClient.client
+
+        val createdOrder = client.postgrest["orders"]
+            .insert(
+                NewOrderDto(
+                    outletId = outletId,
+                    tableId = tableId,
+                    createdBy = userId,
+                    subtotal = subtotal,
+                    taxAmount = 0.0,
+                    serviceChargeAmount = 0.0,
+                    totalAmount = subtotal
+                )
+            )
+            .decodeSingle<CreatedOrderDto>()
+
+        val orderItems = cart.map {
+            NewOrderItemDto(
+                orderId = createdOrder.id,
+                menuItemId = it.menuItem.id,
+                itemName = it.menuItem.name,
+                unitPrice = it.menuItem.price,
+                quantity = it.quantity,
+                lineTotal = it.menuItem.price * it.quantity
+            )
+        }
+
+        client.postgrest["order_items"].insert(orderItems)
+
+        return createdOrder.orderNumber
     }
 }
