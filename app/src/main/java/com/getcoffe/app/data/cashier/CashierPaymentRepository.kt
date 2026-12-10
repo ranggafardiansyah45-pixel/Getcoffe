@@ -4,16 +4,9 @@ import com.getcoffe.app.data.remote.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-
-@Serializable
-private data class ConfirmPaymentParams(
-    @SerialName("p_order_id")
-    val orderId: String,
-    @SerialName("p_method")
-    val method: String,
-    @SerialName("p_cash_received")
-    val cashReceived: Double? = null
-)
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Serializable
 data class CashierPaymentResult(
@@ -55,14 +48,21 @@ object CashierPaymentRepository {
             }
         }
 
+        val parameters = buildJsonObject {
+            put("p_order_id", orderId)
+            put("p_method", method)
+
+            if (cashReceived == null) {
+                put("p_cash_received", JsonNull)
+            } else {
+                put("p_cash_received", cashReceived)
+            }
+        }
+
         return SupabaseClient.client.postgrest
             .rpc(
                 function = "confirm_cashier_payment",
-                parameters = ConfirmPaymentParams(
-                    orderId = orderId,
-                    method = method,
-                    cashReceived = cashReceived
-                )
+                parameters = parameters
             )
             .decodeSingle<CashierPaymentResult>()
     }
