@@ -58,6 +58,7 @@ fun BaristaProductionScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var actionMessage by remember { mutableStateOf<String?>(null) }
     var selectedFilter by remember { mutableStateOf("all") }
+    var selectedStation by remember { mutableStateOf("all") }
     var reloadKey by remember { mutableIntStateOf(0) }
     var timerTick by remember { mutableIntStateOf(0) }
 
@@ -124,12 +125,24 @@ fun BaristaProductionScreen(
         }
     }
 
-    val visibleOrders = orders.filter { order ->
-        when (selectedFilter) {
+    val visibleOrders = orders.mapNotNull { order ->
+        val statusMatches = when (selectedFilter) {
             "new" -> order.status == "new"
             "in_progress" -> order.status == "in_progress"
             "completed" -> order.status == "completed"
             else -> true
+        }
+
+        val filteredItems = if (selectedStation == "all") {
+            order.items
+        } else {
+            order.items.filter { it.station == selectedStation }
+        }
+
+        if (statusMatches && filteredItems.isNotEmpty()) {
+            order.copy(items = filteredItems)
+        } else {
+            null
         }
     }
 
@@ -177,6 +190,22 @@ fun BaristaProductionScreen(
                 FilterChip(
                     selected = selectedFilter == value,
                     onClick = { selectedFilter = value },
+                    label = { Text(label) }
+                )
+            }
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            listOf(
+                "all" to "Semua Stasiun",
+                "barista" to "Barista",
+                "kitchen" to "Kitchen"
+            ).forEach { (value, label) ->
+                FilterChip(
+                    selected = selectedStation == value,
+                    onClick = { selectedStation = value },
                     label = { Text(label) }
                 )
             }
@@ -310,6 +339,11 @@ private fun ProductionOrderCard(
                             style = MaterialTheme.typography.bodyLarge,
                             color = Espresso,
                             fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = if (item.station == "kitchen") "Kitchen" else "Barista",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = Taupe
                         )
                         Text(
                             text = when (item.status) {

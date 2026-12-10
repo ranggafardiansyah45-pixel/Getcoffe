@@ -2,6 +2,7 @@ package com.getcoffe.app.data.barista
 
 import com.getcoffe.app.data.remote.SupabaseClient
 import io.github.jan.supabase.postgrest.postgrest
+import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.buildJsonObject
@@ -26,6 +27,8 @@ private data class ProductionItemDto(
     val id: String,
     @SerialName("order_id")
     val orderId: String,
+    @SerialName("menu_item_id")
+    val menuItemId: String? = null,
     @SerialName("item_name")
     val itemName: String,
     val quantity: Int,
@@ -33,6 +36,13 @@ private data class ProductionItemDto(
     val status: String,
     @SerialName("created_at")
     val createdAt: String
+)
+
+@Serializable
+private data class ProductionMenuItemDto(
+    val id: String,
+    @SerialName("production_station")
+    val productionStation: String
 )
 
 @Serializable
@@ -49,7 +59,8 @@ data class ProductionItem(
     val quantity: Int,
     val notes: String?,
     val status: String,
-    val createdAt: String
+    val createdAt: String,
+    val station: String
 )
 
 data class ProductionOrder(
@@ -75,7 +86,7 @@ object BaristaProductionRepository {
                     eq("outlet_id", outletId)
                     isIn("status", listOf("new", "in_progress", "completed"))
                 }
-                order("created_at", io.github.jan.supabase.postgrest.query.Order.DESCENDING)
+                order("created_at", Order.DESCENDING)
             }
             .decodeList<ProductionOrderDto>()
 
@@ -93,22 +104,41 @@ object BaristaProductionRepository {
             table.id to (
                 table.label?.takeIf(String::isNotBlank)
                     ?: "Meja ${table.tableNumber}"
-                )
+            )
         }
 
-        return orderRows.map { order ->
-            val itemRows = client.postgrest["order_items"]
+        val orderIds = orderRows.map { it.id }
+
+        val itemRows = client.postgrest["order_items"]
+            .select {
+                filter {
+                    isIn("order_id", orderIds)
+                }
+                order("created_at", Order.ASCENDING)
+            }
+            .decodeList<ProductionItemDto>()
+
+        val menuItemIds = itemRows.mapNotNull { it.menuItemId }.distinct()
+
+        val stationRows = if (menuItemIds.isEmpty()) {
+            emptyList()
+        } else {
+            client.postgrest["menu_items"]
                 .select {
                     filter {
-                        eq("order_id", order.id)
+                        isIn("id", menuItemIds)
                     }
-                    order(
-                        "created_at",
-                        io.github.jan.supabase.postgrest.query.Order.ASCENDING
-                    )
                 }
-                .decodeList<ProductionItemDto>()
+                .decodeList<ProductionMenuItemDto>()
+        }
 
+        val stationByMenuItem = stationRows.associate {
+            it.id to it.productionStation
+        }
+
+        val itemsByOrder = itemRows.groupBy { it.orderId }
+
+        return orderRows.map { order ->
             ProductionOrder(
                 id = order.id,
                 orderNumber = order.orderNumber,
@@ -116,14 +146,17 @@ object BaristaProductionRepository {
                 status = order.status,
                 createdAt = order.createdAt,
                 startedAt = order.startedAt,
-                items = itemRows.map { item ->
+                items = itemsByOrder[order.id].orEmpty().map { item ->
                     ProductionItem(
                         id = item.id,
                         name = item.itemName,
                         quantity = item.quantity,
                         notes = item.notes,
                         status = item.status,
-                        createdAt = item.createdAt
+                        createdAt = item.createdAt,
+                        station = item.menuItemId
+                            ?.let { stationByMenuItem[it] }
+                            ?: "barista"
                     )
                 }
             )
