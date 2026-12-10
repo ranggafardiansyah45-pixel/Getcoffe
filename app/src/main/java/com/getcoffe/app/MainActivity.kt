@@ -1,6 +1,12 @@
 package com.getcoffe.app
 
 import android.os.Bundle
+import com.getcoffe.app.data.notification.PushTokenRepository
+import androidx.core.content.ContextCompat
+import androidx.activity.result.contract.ActivityResultContracts
+import android.os.Build
+import android.content.pm.PackageManager
+import android.Manifest
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -83,21 +89,46 @@ private val navigationItems = listOf(
 )
 
 class MainActivity : ComponentActivity() {
+
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    private fun requestNotificationPermission() {
+        if (
+            Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+        }
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             GetcoffeTheme {
-                GetcoffeApp()
+                GetcoffeApp(
+                    onSessionReady = { requestNotificationPermission() }
+                )
             }
         }
     }
 }
 
 @Composable
-fun GetcoffeApp() {
+fun GetcoffeApp(onSessionReady: () -> Unit) {
     var hasSession by remember { mutableStateOf<Boolean?>(null) }
     var startupError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(hasSession) {
+        if (hasSession == true) {
+            onSessionReady()
+        }
+    }
 
     LaunchedEffect(Unit) {
         try {
@@ -141,6 +172,11 @@ fun GetcoffeApp() {
                 onLogout = {
                     scope.launch {
                         try {
+                            try {
+                                PushTokenRepository.unregisterCurrentDeviceToken()
+                            } catch (_: Exception) {
+                                // Logout tetap dilanjutkan jika penghapusan token gagal.
+                            }
                             AuthRepository.signOut()
                             hasSession = false
                             startupError = null
@@ -269,6 +305,11 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
         profileError = null
         try {
             staffContext = StaffProfileRepository.getCurrentStaffContext()
+            try {
+                PushTokenRepository.registerCurrentDeviceToken()
+            } catch (_: Exception) {
+                // Registrasi token dapat dicoba kembali saat token diperbarui.
+            }
         } catch (error: Exception) {
             staffContext = null
             profileError = error.message ?: "Gagal mengambil data profil staf."
