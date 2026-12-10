@@ -2,6 +2,7 @@ package com.getcoffe.app.data.auth
 
 import com.getcoffe.app.data.remote.SupabaseClient
 import io.github.jan.supabase.auth.providers.builtin.Email
+import io.github.jan.supabase.auth.auth
 
 object AuthRepository {
     private val auth
