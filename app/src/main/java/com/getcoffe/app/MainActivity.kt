@@ -55,6 +55,7 @@ import com.getcoffe.app.data.auth.AuthRepository
 import com.getcoffe.app.ui.cashier.CashierCatalogScreen
 import com.getcoffe.app.ui.cashier.CashierOrdersScreen
 import com.getcoffe.app.ui.dashboard.OwnerDashboardScreen
+import com.getcoffe.app.ui.settings.CustomerWebSettingsScreen
 import com.getcoffe.app.data.profile.StaffContext
 import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
@@ -420,6 +421,11 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                         )
                     }
                 }
+            } else if (selectedIndex == 4 && staffContext != null) {
+                CustomerWebSettingsScreen(
+                    role = staffContext!!.role,
+                    modifier = Modifier.weight(1f)
+                )
             } else {
                 Spacer(modifier = Modifier.weight(1f))
             }
