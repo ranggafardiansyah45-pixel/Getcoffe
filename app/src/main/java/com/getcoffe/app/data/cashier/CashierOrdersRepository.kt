@@ -5,6 +5,8 @@ import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 @Serializable
 private data class OrderDto(
@@ -40,7 +42,37 @@ data class CashierOrder(
     val createdAt: String
 )
 
+@Serializable
+data class CashierVoidResult(
+    @SerialName("order_id")
+    val orderId: String,
+    @SerialName("order_number")
+    val orderNumber: Long,
+    val status: String,
+    @SerialName("payment_status")
+    val paymentStatus: String,
+    @SerialName("void_reason")
+    val voidReason: String
+)
+
 object CashierOrdersRepository {
+    suspend fun voidOrder(orderId: String, reason: String): CashierVoidResult {
+        require(orderId.isNotBlank()) { "Pesanan tidak valid." }
+        require(reason.isNotBlank()) { "Alasan pembatalan wajib diisi." }
+
+        val parameters = buildJsonObject {
+            put("p_order_id", orderId)
+            put("p_reason", reason.trim())
+        }
+
+        return SupabaseClient.client.postgrest
+            .rpc(
+                function = "void_cashier_order",
+                parameters = parameters
+            )
+            .decodeSingle<CashierVoidResult>()
+    }
+
 
     suspend fun getOrders(outletId: String): List<CashierOrder> {
         require(outletId.isNotBlank()) {

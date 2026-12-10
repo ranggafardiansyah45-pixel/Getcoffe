@@ -45,6 +45,7 @@ import java.util.Locale
 @Composable
 fun CashierOrdersScreen(
     outletId: String,
+    role: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -76,6 +77,13 @@ fun CashierOrdersScreen(
     var selectedOrder by remember {
         mutableStateOf<CashierOrder?>(null)
     }
+    var selectedVoidOrder by remember {
+        mutableStateOf<CashierOrder?>(null)
+    }
+    var voidReason by remember { mutableStateOf("") }
+    var voidLoading by remember { mutableStateOf(false) }
+    var voidError by remember { mutableStateOf<String?>(null) }
+
     var paymentMethod by remember {
         mutableStateOf("cash")
     }
@@ -361,6 +369,23 @@ fun CashierOrdersScreen(
                                 )
 
                                 if (
+                                    role.lowercase() in setOf("owner", "manager", "cashier") &&
+                                    order.status in setOf("draft", "awaiting_payment", "paid", "new")
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            selectedVoidOrder = order
+                                            voidReason = ""
+                                            voidError = null
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Void Pesanan")
+                                    }
+                                }
+
+                                if (
+                                    order.status != "cancelled" &&
                                     order.paymentStatus in
                                     listOf("unpaid", "pending", "failed")
                                 ) {
@@ -392,6 +417,85 @@ fun CashierOrdersScreen(
                 }
             }
         }
+    }
+
+    selectedVoidOrder?.let { order ->
+        AlertDialog(
+            onDismissRequest = {
+                if (!voidLoading) {
+                    selectedVoidOrder = null
+                    voidError = null
+                }
+            },
+            title = { Text("Void Pesanan #${order.orderNumber}") },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Pesanan hanya dapat di-void sebelum mulai produksi.")
+                    OutlinedTextField(
+                        value = voidReason,
+                        onValueChange = {
+                            voidReason = it
+                            voidError = null
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        label = { Text("Alasan pembatalan") },
+                        placeholder = { Text("Wajib diisi") },
+                        enabled = !voidLoading
+                    )
+                    voidError?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !voidLoading && voidReason.isNotBlank(),
+                    onClick = {
+                        voidLoading = true
+                        voidError = null
+                        scope.launch {
+                            try {
+                                CashierOrdersRepository.voidOrder(
+                                    orderId = order.id,
+                                    reason = voidReason
+                                )
+                                selectedVoidOrder = null
+                                successMessage =
+                                    "Pesanan #${order.orderNumber} berhasil di-void."
+                                reloadKey++
+                            } catch (exception: Exception) {
+                                voidError = exception.message
+                                    ?: "Pesanan gagal di-void."
+                            } finally {
+                                voidLoading = false
+                            }
+                        }
+                    }
+                ) {
+                    if (voidLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text("Konfirmasi Void")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !voidLoading,
+                    onClick = {
+                        selectedVoidOrder = null
+                        voidError = null
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
     }
 
     selectedOrder?.let { order ->
