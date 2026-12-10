@@ -58,7 +58,6 @@ object CashierOrdersRepository {
                     column = "created_at",
                     order = Order.DESCENDING
                 )
-                limit(50)
             }
             .decodeList<OrderDto>()
 
