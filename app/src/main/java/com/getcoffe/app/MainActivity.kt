@@ -52,6 +52,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import com.getcoffe.app.data.auth.AuthRepository
+import com.getcoffe.app.data.profile.StaffContext
+import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
 import com.getcoffe.app.ui.theme.Espresso
 import com.getcoffe.app.ui.theme.GetcoffeCard
@@ -250,6 +252,23 @@ private fun LoginScreen(
 @Composable
 private fun GetcoffeHome(onLogout: () -> Unit) {
     var selectedIndex by remember { mutableIntStateOf(0) }
+    var staffContext by remember { mutableStateOf<StaffContext?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var profileError by remember { mutableStateOf<String?>(null) }
+    var reloadKey by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(reloadKey) {
+        loading = true
+        profileError = null
+        try {
+            staffContext = StaffProfileRepository.getCurrentStaffContext()
+        } catch (error: Exception) {
+            staffContext = null
+            profileError = error.message ?: "Gagal mengambil data profil staf."
+        } finally {
+            loading = false
+        }
+    }
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val isTablet = maxWidth >= 600.dp
@@ -281,19 +300,83 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                 Spacer(modifier = Modifier.height(28.dp))
 
                 GetcoffeCard(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = "Login berhasil",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = Espresso
-                    )
-                    Text(
-                        text = "Sesi akun Supabase aktif.",
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = Taupe
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Button(onClick = onLogout) {
-                        Text("Keluar")
+                    when {
+                        loading -> {
+                            CircularProgressIndicator(color = Espresso)
+                            Text(
+                                text = "Memuat profil dan outlet...",
+                                color = Taupe
+                            )
+                        }
+
+                        profileError != null -> {
+                            Text(
+                                text = "Profil tidak dapat dimuat",
+                                style = MaterialTheme.typography.headlineSmall,
+                                color = Espresso
+                            )
+                            Text(
+                                text = profileError ?: "Terjadi kesalahan.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { reloadKey++ }) {
+                                    Text("Coba lagi")
+                                }
+                                Button(onClick = onLogout) {
+                                    Text("Keluar")
+                                }
+                            }
+                        }
+
+                        staffContext != null -> {
+                            val staff = staffContext!!
+                            val displayName = staff.fullName
+                                ?.takeIf { it.isNotBlank() }
+                                ?: staff.email
+                                ?: "Staf"
+
+                            Text(
+                                text = "Selamat datang,",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = Taupe
+                            )
+                            Text(
+                                text = displayName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = Espresso
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Text(
+                                text = "Outlet",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = Taupe
+                            )
+                            Text(
+                                text = staff.outletName,
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Espresso
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Role: ${staff.role.replaceFirstChar { it.uppercase() }}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = Taupe
+                            )
+                            staff.email?.let {
+                                Text(
+                                    text = it,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = Taupe
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(16.dp))
+                            Button(onClick = onLogout) {
+                                Text("Keluar")
+                            }
+                        }
                     }
                 }
             }
