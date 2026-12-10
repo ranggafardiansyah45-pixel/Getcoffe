@@ -75,13 +75,15 @@ fun BaristaProductionScreen(
 
     LaunchedEffect(outletId) {
         val client = SupabaseClient.client
-        val channel = client.realtime.createChannel("barista-production-$outletId")
+        val channel = client.realtime.channel("barista-production-$outletId")
 
         val orderChanges = channel.postgresChangeFlow<PostgresAction>(
             schema = "public"
         ) {
             table = "orders"
-            filter = "outlet_id=eq.$outletId"
+            filter {
+                eq("outlet_id", outletId)
+            }
         }
 
         val itemChanges = channel.postgresChangeFlow<PostgresAction>(
@@ -91,8 +93,7 @@ fun BaristaProductionScreen(
         }
 
         try {
-            client.realtime.connect()
-            channel.join()
+            channel.subscribe()
 
             coroutineScope {
                 launch {
