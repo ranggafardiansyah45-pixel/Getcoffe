@@ -32,6 +32,7 @@ import com.getcoffe.app.data.remote.SupabaseClient
 import com.getcoffe.app.ui.theme.Espresso
 import com.getcoffe.app.ui.theme.GetcoffeCard
 import com.getcoffe.app.ui.theme.Taupe
+import io.github.jan.supabase.postgrest.query.filter.FilterOperator
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
@@ -75,15 +76,13 @@ fun BaristaProductionScreen(
 
     LaunchedEffect(outletId) {
         val client = SupabaseClient.client
-        val channel = client.realtime.channel("barista-production-$outletId")
+        val channel = client.realtime.channel("barista-production-$outletId") {}
 
         val orderChanges = channel.postgresChangeFlow<PostgresAction>(
             schema = "public"
         ) {
             table = "orders"
-            filter {
-                eq("outlet_id", outletId)
-            }
+            filter("outlet_id", FilterOperator.EQ, outletId)
         }
 
         val itemChanges = channel.postgresChangeFlow<PostgresAction>(
