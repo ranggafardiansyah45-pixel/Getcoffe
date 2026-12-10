@@ -119,7 +119,8 @@ object OwnerDashboardExporter {
             ?: error("Tidak dapat membuka file tujuan.")
 
         output.use { stream ->
-            PdfDocument().use { document ->
+            val document = PdfDocument()
+            try {
                 val pageWidth = 595
                 val pageHeight = 842
                 val left = 40f
@@ -205,6 +206,8 @@ object OwnerDashboardExporter {
 
                 finishPage()
                 document.writeTo(stream)
+            } finally {
+                document.close()
             }
         }
     }
