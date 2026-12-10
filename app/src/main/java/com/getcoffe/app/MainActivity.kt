@@ -19,30 +19,39 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
 import androidx.compose.material.icons.outlined.GridView
 import androidx.compose.material.icons.outlined.ReceiptLong
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TableRestaurant
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.style.TextAlign
+import com.getcoffe.app.data.auth.AuthRepository
 import com.getcoffe.app.ui.theme.Cream
 import com.getcoffe.app.ui.theme.Espresso
 import com.getcoffe.app.ui.theme.GetcoffeCard
@@ -50,10 +59,11 @@ import com.getcoffe.app.ui.theme.GetcoffeTheme
 import com.getcoffe.app.ui.theme.SoftTaupe
 import com.getcoffe.app.ui.theme.Taupe
 import com.getcoffe.app.ui.theme.WhiteCream
+import kotlinx.coroutines.launch
 
 private data class NavigationItem(
     val title: String,
-    val icon: ImageVector
+    val icon: androidx.compose.ui.graphics.vector.ImageVector
 )
 
 private val navigationItems = listOf(
@@ -67,7 +77,6 @@ private val navigationItems = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             GetcoffeTheme {
                 GetcoffeApp()
@@ -78,78 +87,231 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun GetcoffeApp() {
-    var selectedIndex by remember { mutableIntStateOf(0) }
+    var hasSession by remember { mutableStateOf<Boolean?>(null) }
+    var startupError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(Unit) {
+        try {
+            hasSession = AuthRepository.hasSession()
+        } catch (error: Exception) {
+            startupError = error.message ?: "Gagal memeriksa sesi Supabase."
+            hasSession = false
+        }
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = Cream
     ) {
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxSize()
+        when (hasSession) {
+            null -> Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
+            ) {
+                CircularProgressIndicator(color = Espresso)
+            }
+
+            false -> LoginScreen(
+                initialError = startupError,
+                onLogin = { email, password ->
+                    scope.launch {
+                        try {
+                            startupError = null
+                            AuthRepository.signIn(email, password)
+                            hasSession = true
+                        } catch (error: Exception) {
+                            startupError = error.message
+                                ?: "Login gagal. Periksa email dan password."
+                        }
+                    }
+                },
+                errorMessage = startupError
+            )
+
+            true -> GetcoffeHome(
+                onLogout = {
+                    scope.launch {
+                        try {
+                            AuthRepository.signOut()
+                            hasSession = false
+                            startupError = null
+                        } catch (error: Exception) {
+                            startupError = error.message ?: "Logout gagal."
+                        }
+                    }
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun LoginScreen(
+    initialError: String?,
+    errorMessage: String?,
+    onLogin: (String, String) -> Unit
+) {
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+
+    LaunchedEffect(errorMessage) {
+        loading = false
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        GetcoffeCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 440.dp)
         ) {
-            val isTablet = maxWidth >= 600.dp
+            Column(
+                modifier = Modifier.padding(20.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text(
+                    text = "Getcoffe",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Espresso
+                )
+                Text(
+                    text = "Masuk ke akun pengelola",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Taupe
+                )
+
+                OutlinedTextField(
+                    value = email,
+                    onValueChange = { email = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Email") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Email
+                    )
+                )
+
+                OutlinedTextField(
+                    value = password,
+                    onValueChange = { password = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text("Password") },
+                    singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = KeyboardType.Password
+                    )
+                )
+
+                if (!errorMessage.isNullOrBlank()) {
+                    Text(
+                        text = errorMessage,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else if (!initialError.isNullOrBlank()) {
+                    Text(
+                        text = initialError,
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Button(
+                    onClick = {
+                        loading = true
+                        onLogin(email.trim(), password)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = email.isNotBlank() &&
+                        password.isNotBlank() && !loading
+                ) {
+                    if (loading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(20.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Masuk")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GetcoffeHome(onLogout: () -> Unit) {
+    var selectedIndex by remember { mutableIntStateOf(0) }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isTablet = maxWidth >= 600.dp
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (isTablet) 32.dp else 18.dp)
+        ) {
+            Spacer(modifier = Modifier.height(28.dp))
 
             Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(horizontal = if (isTablet) 32.dp else 18.dp)
+                    .fillMaxWidth()
+                    .widthIn(max = 1100.dp)
+                    .align(Alignment.CenterHorizontally)
             ) {
+                Text(
+                    text = "Getcoffe",
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = Espresso
+                )
+                Text(
+                    text = "Cafe Management System",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Taupe
+                )
+
                 Spacer(modifier = Modifier.height(28.dp))
 
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .widthIn(max = 1100.dp)
-                        .align(Alignment.CenterHorizontally)
-                ) {
+                GetcoffeCard(modifier = Modifier.fillMaxWidth()) {
                     Text(
-                        text = "Getcoffe",
-                        style = MaterialTheme.typography.headlineLarge,
+                        text = "Login berhasil",
+                        style = MaterialTheme.typography.headlineMedium,
                         color = Espresso
                     )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
                     Text(
-                        text = "Cafe Management System",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = "Sesi akun Supabase aktif.",
+                        style = MaterialTheme.typography.bodyLarge,
                         color = Taupe
                     )
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    GetcoffeCard(
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = "Getcoffe",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = Espresso
-                        )
-
-                        Text(
-                            text = "Sistem manajemen cafe dan kedai kopi.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = Taupe
-                        )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Button(onClick = onLogout) {
+                        Text("Keluar")
                     }
                 }
+            }
 
-                Spacer(modifier = Modifier.weight(1f))
+            Spacer(modifier = Modifier.weight(1f))
 
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .padding(bottom = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    GetcoffeNavigationBar(
-                        selectedIndex = selectedIndex,
-                        onSelect = { selectedIndex = it },
-                        compact = isTablet
-                    )
-                }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(bottom = 12.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                GetcoffeNavigationBar(
+                    selectedIndex = selectedIndex,
+                    onSelect = { selectedIndex = it },
+                    compact = isTablet
+                )
             }
         }
     }
@@ -174,7 +336,7 @@ private fun GetcoffeNavigationBar(
         navigationItems.forEachIndexed { index, item ->
             val selected = selectedIndex == index
 
-            androidx.compose.material3.Surface(
+            Surface(
                 onClick = { onSelect(index) },
                 shape = RoundedCornerShape(50),
                 color = if (selected) SoftTaupe.copy(alpha = 0.35f)
