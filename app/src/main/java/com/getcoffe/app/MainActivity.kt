@@ -52,6 +52,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.draw.clip
 import com.getcoffe.app.data.auth.AuthRepository
+import com.getcoffe.app.ui.cashier.CashierCatalogScreen
 import com.getcoffe.app.data.profile.StaffContext
 import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
@@ -381,7 +382,14 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                 }
             }
 
-            Spacer(modifier = Modifier.weight(1f))
+            if (selectedIndex == 0 && staffContext != null) {
+                CashierCatalogScreen(
+                    outletId = staffContext!!.outletId,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                Spacer(modifier = Modifier.weight(1f))
+            }
 
             Box(
                 modifier = Modifier
