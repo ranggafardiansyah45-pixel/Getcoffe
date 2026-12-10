@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.clip
 import com.getcoffe.app.data.auth.AuthRepository
 import com.getcoffe.app.ui.cashier.CashierCatalogScreen
 import com.getcoffe.app.ui.cashier.CashierOrdersScreen
+import com.getcoffe.app.ui.dashboard.OwnerDashboardScreen
 import com.getcoffe.app.data.profile.StaffContext
 import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
@@ -400,6 +401,24 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                         onShowOrders = { showOrderList = true },
                         modifier = Modifier.weight(1f)
                     )
+                }
+            } else if (selectedIndex == 3 && staffContext != null) {
+                if (staffContext!!.role.lowercase() in setOf("owner", "manager")) {
+                    OwnerDashboardScreen(
+                        outletId = staffContext!!.outletId,
+                        modifier = Modifier.weight(1f)
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Dashboard hanya dapat diakses Owner atau Manager.",
+                            color = Taupe,
+                            textAlign = TextAlign.Center
+                        )
+                    }
                 }
             } else {
                 Spacer(modifier = Modifier.weight(1f))
