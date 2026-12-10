@@ -9,6 +9,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -16,6 +18,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,15 +26,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.getcoffe.app.data.cashier.CashierOrder
 import com.getcoffe.app.data.cashier.CashierOrdersRepository
+import com.getcoffe.app.data.cashier.CashierPaymentRepository
 import com.getcoffe.app.ui.theme.Espresso
 import com.getcoffe.app.ui.theme.GetcoffeCard
 import com.getcoffe.app.ui.theme.Taupe
+import kotlinx.coroutines.launch
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -65,6 +72,27 @@ fun CashierOrdersScreen(
     var tableMenuExpanded by remember {
         mutableStateOf(false)
     }
+
+    var selectedOrder by remember {
+        mutableStateOf<CashierOrder?>(null)
+    }
+    var paymentMethod by remember {
+        mutableStateOf("cash")
+    }
+    var cashReceived by remember {
+        mutableStateOf("")
+    }
+    var paymentLoading by remember {
+        mutableStateOf(false)
+    }
+    var paymentError by remember {
+        mutableStateOf<String?>(null)
+    }
+    var successMessage by remember {
+        mutableStateOf<String?>(null)
+    }
+
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(outletId, reloadKey) {
         loading = true
@@ -122,6 +150,13 @@ fun CashierOrdersScreen(
             TextButton(onClick = onBack) {
                 Text("Buat Pesanan")
             }
+        }
+
+        successMessage?.let {
+            Text(
+                text = it,
+                color = MaterialTheme.colorScheme.primary
+            )
         }
 
         OutlinedTextField(
@@ -239,6 +274,7 @@ fun CashierOrdersScreen(
                             searchQuery = ""
                             selectedPaymentStatus = null
                             selectedTable = null
+                            successMessage = null
                             reloadKey++
                         }
                     ) {
@@ -323,19 +359,194 @@ fun CashierOrdersScreen(
                                     style = MaterialTheme.typography.labelSmall,
                                     color = Taupe
                                 )
+
+                                if (
+                                    order.paymentStatus in
+                                    listOf("unpaid", "pending", "failed")
+                                ) {
+                                    Button(
+                                        onClick = {
+                                            selectedOrder = order
+                                            paymentMethod = "cash"
+                                            cashReceived = ""
+                                            paymentError = null
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Text("Proses Pembayaran")
+                                    }
+                                }
                             }
                         }
                     }
                 }
 
                 TextButton(
-                    onClick = { reloadKey++ },
+                    onClick = {
+                        successMessage = null
+                        reloadKey++
+                    },
                     modifier = Modifier.align(Alignment.End)
                 ) {
                     Text("Muat ulang pesanan")
                 }
             }
         }
+    }
+
+    selectedOrder?.let { order ->
+        val cashAmount = cashReceived
+            .trim()
+            .replace(",", ".")
+            .toDoubleOrNull()
+
+        val change = if (
+            paymentMethod == "cash" &&
+            cashAmount != null &&
+            cashAmount >= order.totalAmount
+        ) {
+            cashAmount - order.totalAmount
+        } else {
+            null
+        }
+
+        AlertDialog(
+            onDismissRequest = {
+                if (!paymentLoading) {
+                    selectedOrder = null
+                    paymentError = null
+                }
+            },
+            title = {
+                Text("Pembayaran #${order.orderNumber}")
+            },
+            text = {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Total: ${formatOrderPrice(order.totalAmount)}")
+
+                    Text(
+                        text = "Metode pembayaran",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+
+                    listOf(
+                        "cash" to "Tunai",
+                        "qris" to "QRIS",
+                        "debit" to "Debit"
+                    ).forEach { (method, label) ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = paymentMethod == method,
+                                onClick = {
+                                    paymentMethod = method
+                                    paymentError = null
+                                },
+                                enabled = !paymentLoading
+                            )
+                            Text(label)
+                        }
+                    }
+
+                    if (paymentMethod == "cash") {
+                        OutlinedTextField(
+                            value = cashReceived,
+                            onValueChange = {
+                                cashReceived = it.filter { char ->
+                                    char.isDigit() || char == '.' || char == ','
+                                }
+                                paymentError = null
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            enabled = !paymentLoading,
+                            label = { Text("Uang diterima") },
+                            keyboardOptions = KeyboardOptions(
+                                keyboardType = KeyboardType.Decimal
+                            )
+                        )
+
+                        change?.let {
+                            Text(
+                                text = "Kembalian: ${formatOrderPrice(it)}",
+                                color = Espresso
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = "Pastikan pembayaran telah diterima sebelum konfirmasi.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Taupe
+                        )
+                    }
+
+                    paymentError?.let {
+                        Text(
+                            text = it,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = !paymentLoading && (
+                        paymentMethod != "cash" ||
+                            (change != null)
+                        ),
+                    onClick = {
+                        val received = if (paymentMethod == "cash") {
+                            cashAmount
+                        } else {
+                            null
+                        }
+
+                        paymentLoading = true
+                        paymentError = null
+
+                        scope.launch {
+                            try {
+                                CashierPaymentRepository.confirmPayment(
+                                    orderId = order.id,
+                                    method = paymentMethod,
+                                    cashReceived = received
+                                )
+
+                                selectedOrder = null
+                                successMessage =
+                                    "Pembayaran #${order.orderNumber} berhasil dikonfirmasi."
+                                reloadKey++
+                            } catch (exception: Exception) {
+                                paymentError = exception.message
+                                    ?: "Pembayaran gagal diproses."
+                            } finally {
+                                paymentLoading = false
+                            }
+                        }
+                    }
+                ) {
+                    if (paymentLoading) {
+                        CircularProgressIndicator()
+                    } else {
+                        Text("Konfirmasi Pembayaran")
+                    }
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    enabled = !paymentLoading,
+                    onClick = {
+                        selectedOrder = null
+                        paymentError = null
+                    }
+                ) {
+                    Text("Batal")
+                }
+            }
+        )
     }
 }
 
