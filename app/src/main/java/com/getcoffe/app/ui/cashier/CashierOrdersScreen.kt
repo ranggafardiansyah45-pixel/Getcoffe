@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import com.getcoffe.app.data.cashier.CashierOrder
 import com.getcoffe.app.data.cashier.CashierOrdersRepository
 import com.getcoffe.app.data.cashier.CashierPaymentRepository
+import com.getcoffe.app.ui.cashier.CashierShiftDialog
 import com.getcoffe.app.ui.theme.Espresso
 import com.getcoffe.app.ui.theme.GetcoffeCard
 import com.getcoffe.app.ui.theme.Taupe
@@ -45,6 +46,7 @@ import java.util.Locale
 @Composable
 fun CashierOrdersScreen(
     outletId: String,
+    cashierId: String,
     role: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -99,6 +101,8 @@ fun CashierOrdersScreen(
     var successMessage by remember {
         mutableStateOf<String?>(null)
     }
+
+    var showShiftDialog by remember { mutableStateOf(false) }
 
     val scope = rememberCoroutineScope()
 
@@ -155,8 +159,18 @@ fun CashierOrdersScreen(
                 color = Espresso
             )
 
-            TextButton(onClick = onBack) {
-                Text("Buat Pesanan")
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                if (role.lowercase() in setOf("owner", "manager", "cashier")) {
+                    TextButton(onClick = { showShiftDialog = true }) {
+                        Text("Shift Kasir")
+                    }
+                }
+                TextButton(onClick = onBack) {
+                    Text("Buat Pesanan")
+                }
             }
         }
 
@@ -417,6 +431,15 @@ fun CashierOrdersScreen(
                 }
             }
         }
+    }
+
+    if (showShiftDialog) {
+        CashierShiftDialog(
+            outletId = outletId,
+            cashierId = cashierId,
+            onDismiss = { showShiftDialog = false },
+            onShiftChanged = { reloadKey++ }
+        )
     }
 
     selectedVoidOrder?.let { order ->

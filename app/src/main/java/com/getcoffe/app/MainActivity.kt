@@ -388,6 +388,7 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                 if (showOrderList) {
                     CashierOrdersScreen(
                         outletId = staffContext!!.outletId,
+                        cashierId = staffContext!!.userId,
                         role = staffContext!!.role,
                         onBack = { showOrderList = false },
                         modifier = Modifier.weight(1f)
