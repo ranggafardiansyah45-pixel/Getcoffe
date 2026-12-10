@@ -1,5 +1,11 @@
 package com.getcoffe.app.ui.dashboard
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import com.getcoffe.app.data.dashboard.OwnerDashboardExporter
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -61,6 +67,39 @@ fun OwnerDashboardScreen(
     var loading by remember { mutableStateOf(true) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var refreshKey by remember { mutableIntStateOf(0) }
+
+    var exportMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    val csvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                dashboard?.let {
+                    OwnerDashboardExporter.exportCsv(context, uri, it)
+                    exportMessage = "Laporan CSV berhasil disimpan."
+                }
+            } catch (error: Exception) {
+                exportMessage = error.message ?: "Gagal mengekspor CSV."
+            }
+        }
+    }
+
+    val pdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                dashboard?.let {
+                    OwnerDashboardExporter.exportPdf(context, uri, it)
+                    exportMessage = "Laporan PDF berhasil disimpan."
+                }
+            } catch (error: Exception) {
+                exportMessage = error.message ?: "Gagal mengekspor PDF."
+            }
+        }
+    }
 
     LaunchedEffect(outletId, refreshKey) {
         loading = true
@@ -186,6 +225,32 @@ fun OwnerDashboardScreen(
                     } else {
                         data.shifts.forEach { ShiftRow(it) }
                     }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Button(
+                        onClick = { csvLauncher.launch("laporan-getcoffe.csv") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Ekspor CSV")
+                    }
+                    Button(
+                        onClick = { pdfLauncher.launch("laporan-getcoffe.pdf") },
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Ekspor PDF")
+                    }
+                }
+
+                exportMessage?.let {
+                    Text(
+                        text = it,
+                        color = if (it.startsWith("Laporan")) Espresso
+                        else MaterialTheme.colorScheme.error
+                    )
                 }
 
                 Button(
