@@ -56,6 +56,7 @@ import com.getcoffe.app.ui.cashier.CashierCatalogScreen
 import com.getcoffe.app.ui.cashier.CashierOrdersScreen
 import com.getcoffe.app.ui.dashboard.OwnerDashboardScreen
 import com.getcoffe.app.ui.settings.CustomerWebSettingsScreen
+import com.getcoffe.app.ui.barista.BaristaProductionScreen
 import com.getcoffe.app.data.profile.StaffContext
 import com.getcoffe.app.data.profile.StaffProfileRepository
 import com.getcoffe.app.ui.theme.Cream
@@ -77,7 +78,8 @@ private val navigationItems = listOf(
     NavigationItem("Menu", Icons.Outlined.GridView),
     NavigationItem("Meja", Icons.Outlined.TableRestaurant),
     NavigationItem("Laporan", Icons.Outlined.Assessment),
-    NavigationItem("Pengaturan", Icons.Outlined.Settings)
+    NavigationItem("Pengaturan", Icons.Outlined.Settings),
+    NavigationItem("Produksi", Icons.Outlined.ReceiptLong)
 )
 
 class MainActivity : ComponentActivity() {
@@ -426,6 +428,11 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                     role = staffContext!!.role,
                     modifier = Modifier.weight(1f)
                 )
+            } else if (selectedIndex == 5 && staffContext?.role?.lowercase() == "barista") {
+                BaristaProductionScreen(
+                    outletId = staffContext!!.outletId,
+                    modifier = Modifier.weight(1f)
+                )
             } else {
                 Spacer(modifier = Modifier.weight(1f))
             }
@@ -443,7 +450,8 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
                         selectedIndex = it
                         showOrderList = false
                     },
-                    compact = isTablet
+                    compact = isTablet,
+                    role = staffContext?.role.orEmpty()
                 )
             }
         }
@@ -454,8 +462,13 @@ private fun GetcoffeHome(onLogout: () -> Unit) {
 private fun GetcoffeNavigationBar(
     selectedIndex: Int,
     onSelect: (Int) -> Unit,
-    compact: Boolean
+    compact: Boolean,
+    role: String
 ) {
+    val visibleNavigationItems = navigationItems.withIndex().filter { (index, _) ->
+        if (role.lowercase() == "barista") index == 5 else index != 5
+    }
+
     Row(
         modifier = Modifier
             .background(
@@ -466,7 +479,7 @@ private fun GetcoffeNavigationBar(
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        navigationItems.forEachIndexed { index, item ->
+        visibleNavigationItems.forEach { (index, item) ->
             val selected = selectedIndex == index
 
             Surface(
